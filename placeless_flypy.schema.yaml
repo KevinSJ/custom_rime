@@ -35,6 +35,9 @@ switches:
   - name: symbol_support
     reset: 1
     states: [ "无符", "符" ]
+  - name: mars
+    reset: 0
+    states: [ 地, 煋 ]
 
 engine:
   processors:
@@ -59,6 +62,7 @@ engine:
   filters:
     - simplifier@emoji_suggestion
     - simplifier@symbol_support
+    - simplifier@mars
     - simplifier
     - uniquifier
 
@@ -76,6 +80,10 @@ symbol_support:
   opencc_config: symbol.json
   option_name: symbol_support
   tips: all
+
+mars:
+  opencc_config: martian.json
+  option_name: mars
 
 speller:
   alphabet: zyxwvutsrqponmlkjihgfedcba
