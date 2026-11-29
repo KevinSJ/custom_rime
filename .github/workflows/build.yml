@@ -1,0 +1,78 @@
+name: Build Rime Binaries
+
+on:
+  push:
+    branches: [ master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Install librime-bin
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librime-bin
+
+      - name: Compile Rime schemas and dictionaries
+        run: |
+          mkdir -p build
+          rime_deployer --build "$PWD" /usr/share/rime-data "$PWD/build"
+          ls -lh build/
+
+      - name: Verify compiled bin files
+        run: |
+          shopt -s nullglob
+          bins=(build/*.bin)
+          if [ ${#bins[@]} -eq 0 ]; then
+            echo "No .bin files were generated!"
+            exit 1
+          fi
+          printf "Generated %d .bin files:\n" "${#bins[@]}"
+          ls -lh "${bins[@]}"
+
+      - name: Upload compiled bin archive as Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rime-bin
+          path: build/*.bin
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download compiled bin artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: rime-bin
+          path: bin
+
+      - name: Package bin archive
+        run: |
+          zip -j rime-bin.zip bin/*.bin
+          ls -lh rime-bin.zip
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" rime-bin.zip \
+            --title "Rime Compiled Binaries ${GITHUB_REF_NAME}" \
+            --generate-notes
